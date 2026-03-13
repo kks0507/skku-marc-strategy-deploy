@@ -1,0 +1,2233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>성균관대학교 MARC21 자동생성 전략 리포트</title>
+<style>
+:root {
+  --navy: #072B61;
+  --blue: #0D3F7E;
+  --light-blue: #E8F0FE;
+  --orange: #FF6C0F;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --gray-50: #f8fafc;
+  --gray-100: #f1f5f9;
+  --gray-200: #e2e8f0;
+  --gray-300: #cbd5e1;
+  --gray-400: #94a3b8;
+  --gray-500: #64748b;
+  --gray-600: #475569;
+  --gray-700: #334155;
+  --gray-800: #1e293b;
+  --sidebar-w: 280px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 11pt;
+  line-height: 1.7;
+  color: var(--gray-800);
+  background: #fff;
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+  position: fixed; top: 0; left: 0; bottom: 0;
+  width: var(--sidebar-w); background: var(--navy);
+  overflow-y: auto; z-index: 1000;
+  padding: 0; transition: transform 0.3s ease;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.3) transparent;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 2px; }
+.sidebar-header {
+  padding: 24px 20px 16px;
+  background: #051d42;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.sidebar-header h1 {
+  color: #fff; font-size: 14pt; font-weight: 700;
+  line-height: 1.3; margin-bottom: 4px;
+}
+.sidebar-header .subtitle {
+  color: rgba(255,255,255,0.6); font-size: 9pt;
+}
+.sidebar-nav { padding: 12px 0; }
+.sidebar-nav a {
+  display: block; padding: 8px 20px;
+  color: rgba(255,255,255,0.75); text-decoration: none;
+  font-size: 9.5pt; transition: all 0.2s;
+  border-left: 3px solid transparent;
+}
+.sidebar-nav a:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff; border-left-color: var(--orange);
+}
+.sidebar-nav a.active {
+  background: rgba(255,255,255,0.15);
+  color: #fff; border-left-color: var(--orange);
+  font-weight: 600;
+}
+.sidebar-nav a.nav-main {
+  font-weight: 700; font-size: 10pt;
+  color: rgba(255,255,255,0.9);
+  padding-top: 12px; margin-top: 4px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+.sidebar-nav a.nav-main:first-child { border-top: none; margin-top: 0; }
+.sidebar-nav a.nav-sub { padding-left: 32px; font-size: 9pt; }
+.sidebar-nav .nav-group { position: relative; }
+.sidebar-nav .nav-group-toggle {
+  display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer; user-select: none;
+}
+.sidebar-nav .nav-group-toggle .arrow {
+  font-size: 8pt; transition: transform 0.2s; margin-left: 6px;
+  display: inline-block;
+}
+.sidebar-nav .nav-group-toggle .arrow.open { transform: rotate(90deg); }
+.nav-children { display: none; overflow: hidden; }
+.nav-children.open { display: block; }
+.sidebar-nav .nav-chapter-label {
+  font-size: 8pt; color: var(--orange); padding: 6px 20px 2px;
+  text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;
+  margin-top: 6px;
+}
+
+/* ===== Main Content ===== */
+.main-content {
+  margin-left: var(--sidebar-w); padding: 0;
+  background: #fff; min-height: 100vh;
+}
+
+/* ===== Cover ===== */
+.cover {
+  background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 50%, #1a5276 100%);
+  color: #fff; padding: 80px 60px 60px; position: relative;
+  overflow: hidden; min-height: 60vh;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.cover::before {
+  content: ''; position: absolute; top: -50%; right: -20%;
+  width: 600px; height: 600px; border-radius: 50%;
+  background: rgba(255,108,15,0.08);
+}
+.cover::after {
+  content: ''; position: absolute; bottom: -30%; left: -10%;
+  width: 400px; height: 400px; border-radius: 50%;
+  background: rgba(255,255,255,0.03);
+}
+.cover .logo { font-size: 11pt; opacity: 0.7; margin-bottom: 16px; letter-spacing: 2px; position: relative; }
+.cover h1 { font-size: 30pt; font-weight: 800; margin-bottom: 12px; position: relative; line-height: 1.3; }
+.cover .cover-subtitle { font-size: 13pt; font-weight: 400; opacity: 0.8; margin-bottom: 36px; position: relative; line-height: 1.6; }
+.cover .stats { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 32px; position: relative; }
+.cover .stat-box {
+  background: rgba(255,255,255,0.12); border-radius: 12px; padding: 24px 28px;
+  min-width: 170px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.15);
+  flex: 1;
+}
+.cover .stat-box .num { font-size: 32pt; font-weight: 800; color: var(--orange); }
+.cover .stat-box .label { font-size: 10pt; color: rgba(255,255,255,0.7); margin-top: 4px; }
+.cover .meta { font-size: 10pt; opacity: 0.6; position: relative; }
+.cover .meta span { margin-right: 24px; }
+
+/* ===== Chapter Header ===== */
+.chapter-header {
+  display: flex; align-items: stretch;
+  margin: 40px 40px 0; border-radius: 6px; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.chapter-number {
+  background: var(--navy); color: #fff; padding: 16px 24px;
+  font-size: 20pt; font-weight: 800; display: flex;
+  align-items: center; min-width: 80px; justify-content: center;
+}
+.chapter-title {
+  background: var(--blue); color: #fff; padding: 16px 24px;
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+}
+.chapter-title h2 { font-size: 16pt; font-weight: 700; }
+.chapter-title .en { font-size: 9pt; opacity: 0.7; margin-top: 2px; }
+.chapter-number.appendix { background: #5d4037; font-size: 16pt; }
+.chapter-title.appendix { background: #6d4c41; }
+
+/* ===== Section ===== */
+.section { padding: 24px 40px 16px; }
+.section-title {
+  font-size: 13pt; font-weight: 700; color: var(--navy);
+  border-bottom: 3px solid var(--orange); padding-bottom: 8px;
+  margin-bottom: 16px;
+}
+.sub-title {
+  font-size: 12pt; font-weight: 700; color: #333;
+  border-left: 4px solid var(--orange); padding-left: 12px;
+  margin: 24px 0 12px;
+}
+
+/* ===== Stats Grid ===== */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px; margin: 20px 0;
+}
+.stat-card {
+  background: var(--gray-50); border-radius: 8px; padding: 20px;
+  border: 1px solid var(--gray-200); text-align: center;
+}
+.stat-card .number { font-size: 24pt; font-weight: 800; color: var(--navy); }
+.stat-card .number.orange { color: var(--orange); }
+.stat-card .label { font-size: 9pt; color: var(--gray-500); margin-top: 4px; }
+
+/* ===== Data Table ===== */
+table.data-table {
+  width: 100%; border-collapse: collapse; margin: 16px 0;
+  font-size: 9.5pt;
+}
+table.data-table th {
+  background: var(--blue); color: #fff; padding: 10px 12px;
+  text-align: left; font-weight: 600;
+}
+table.data-table td {
+  padding: 8px 12px; border-bottom: 1px solid #eee;
+}
+table.data-table tr:hover td { background: var(--gray-50); }
+table.data-table .rank { text-align: center; font-weight: 700; color: var(--navy); }
+table.data-table .num { text-align: right; font-family: "Consolas", monospace; }
+table.data-table code {
+  background: var(--light-blue); padding: 1px 6px; border-radius: 3px;
+  font-family: "Consolas", "Courier New", monospace; font-size: 9pt;
+}
+table.data-table td.marc-field {
+  font-family: "Consolas", "Courier New", monospace;
+  font-weight: 700; color: var(--navy);
+}
+
+/* ===== Distribution Bar ===== */
+.dist-bar-wrap { margin: 8px 0; }
+.dist-bar-label {
+  display: flex; justify-content: space-between; font-size: 9.5pt;
+  margin-bottom: 4px;
+}
+.dist-bar-label .name { font-weight: 600; color: #333; }
+.dist-bar-label .val { color: var(--gray-500); }
+.dist-bar {
+  height: 26px; background: #eef2f7; border-radius: 4px; overflow: hidden;
+  position: relative;
+}
+.dist-bar-fill {
+  height: 100%; border-radius: 4px;
+  transition: width 0.8s ease;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 8px; font-size: 8.5pt; color: #fff; font-weight: 600;
+}
+
+/* Bar color palette */
+.bar-green { background: linear-gradient(90deg, #10b981, #34d399); }
+.bar-blue { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+.bar-purple { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+.bar-orange { background: linear-gradient(90deg, #f97316, #fb923c); }
+.bar-navy { background: linear-gradient(90deg, var(--navy), var(--blue)); }
+.bar-yellow { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.bar-red { background: linear-gradient(90deg, #ef4444, #f87171); }
+.bar-teal { background: linear-gradient(90deg, #14b8a6, #2dd4bf); }
+.bar-pink { background: linear-gradient(90deg, #ec4899, #f472b6); }
+.bar-indigo { background: linear-gradient(90deg, #6366f1, #818cf8); }
+
+/* ===== Tags ===== */
+.tag {
+  display: inline-block; padding: 2px 10px; border-radius: 12px;
+  font-size: 8.5pt; font-weight: 600; margin: 2px 4px 2px 0;
+  white-space: nowrap;
+}
+.tag-green { background: #d1fae5; color: #065f46; }
+.tag-yellow { background: #fef3c7; color: #92400e; }
+.tag-red { background: #fee2e2; color: #991b1b; }
+.tag-blue { background: var(--light-blue); color: var(--blue); }
+.tag-orange { background: #fff3e0; color: #e65100; }
+.tag-navy { background: #e0e7ff; color: var(--navy); }
+
+/* ===== Tip Box ===== */
+.tip-box {
+  background: #fff8f0; border-left: 4px solid var(--orange);
+  padding: 16px 20px; margin: 16px 0; border-radius: 0 6px 6px 0;
+}
+.tip-box .tip-title { font-weight: 700; color: var(--orange); margin-bottom: 4px; font-size: 10pt; }
+.tip-box p { font-size: 10pt; color: #555; line-height: 1.7; }
+
+/* ===== Insight Box ===== */
+.insight-box {
+  background: #f0f7ff; border-left: 4px solid var(--navy);
+  padding: 16px 20px; margin: 16px 0; border-radius: 0 6px 6px 0;
+}
+.insight-box h4 { color: var(--navy); margin-bottom: 8px; font-size: 11pt; }
+.insight-box p { font-size: 10pt; color: #444; margin-bottom: 4px; line-height: 1.7; }
+
+/* ===== Boundary Box ===== */
+.boundary-box {
+  background: #fff3e0; border: 1px solid #ffcc80; border-radius: 8px;
+  padding: 16px 20px; margin: 16px 0;
+}
+.boundary-box h4 { color: #e65100; font-size: 11pt; margin-bottom: 8px; }
+.boundary-box table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.boundary-box th {
+  background: #fff8e1; padding: 8px 10px; text-align: left;
+  font-weight: 600; color: #5d4037; border-bottom: 2px solid #ffcc80;
+}
+.boundary-box td { padding: 6px 10px; border-bottom: 1px solid #ffe0b2; }
+.boundary-box tr:hover td { background: #fff8e1; }
+
+/* ===== Pipeline Stage ===== */
+.pipeline-wrap {
+  display: flex; align-items: center; gap: 0;
+  margin: 24px 0; overflow-x: auto; padding-bottom: 8px;
+}
+.pipeline-stage {
+  background: var(--gray-50); border: 2px solid var(--gray-200);
+  border-radius: 10px; padding: 16px 18px; min-width: 160px;
+  text-align: center; flex-shrink: 0; position: relative;
+  transition: all 0.2s;
+}
+.pipeline-stage:hover {
+  border-color: var(--orange); box-shadow: 0 4px 12px rgba(255,108,15,0.15);
+  transform: translateY(-2px);
+}
+.pipeline-stage .stage-num {
+  background: var(--navy); color: #fff; width: 28px; height: 28px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 9pt; font-weight: 700; margin: 0 auto 8px;
+}
+.pipeline-stage .stage-title {
+  font-size: 10pt; font-weight: 700; color: var(--navy); margin-bottom: 4px;
+}
+.pipeline-stage .stage-en {
+  font-size: 8pt; color: var(--gray-400);
+}
+.pipeline-arrow {
+  font-size: 20pt; color: var(--orange); flex-shrink: 0; padding: 0 6px;
+  font-weight: 700;
+}
+
+/* ===== Pipeline Detail ===== */
+.pipeline-detail {
+  background: #fff; border: 1px solid var(--gray-200); border-radius: 10px;
+  padding: 20px 24px; margin-bottom: 14px;
+  border-left: 4px solid var(--navy);
+  transition: box-shadow 0.2s;
+}
+.pipeline-detail:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+.pipeline-detail .pd-header {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+}
+.pipeline-detail .pd-num {
+  background: var(--navy); color: #fff; width: 32px; height: 32px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 10pt; font-weight: 800; flex-shrink: 0;
+}
+.pipeline-detail .pd-title {
+  font-size: 12pt; font-weight: 700; color: var(--navy);
+}
+.pipeline-detail .pd-en {
+  font-size: 9pt; color: var(--gray-400); margin-left: 8px;
+}
+.pipeline-detail .pd-body {
+  font-size: 10pt; color: var(--gray-600); line-height: 1.7; padding-left: 44px;
+}
+
+/* ===== Data Flow Boxes ===== */
+.source-box {
+  border-radius: 10px; padding: 16px 20px; margin-bottom: 12px;
+  border: 2px solid;
+}
+.source-primary { background: #eff6ff; border-color: var(--blue); }
+.source-secondary { background: #f0fdf4; border-color: var(--green); }
+.source-tertiary { background: #fef3c7; border-color: var(--yellow); }
+.source-box .source-label {
+  font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; margin-bottom: 4px;
+}
+.source-box .source-name {
+  font-size: 12pt; font-weight: 700; color: var(--gray-800);
+}
+.source-box .source-desc {
+  font-size: 9pt; color: var(--gray-500); margin-top: 2px;
+}
+.source-primary .source-label { color: var(--blue); }
+.source-secondary .source-label { color: var(--green); }
+.source-tertiary .source-label { color: #b45309; }
+
+/* ===== Phase Cards ===== */
+.phase-card {
+  background: #fff; border: 1px solid var(--gray-200); border-radius: 12px;
+  padding: 24px; margin-bottom: 20px; position: relative;
+  overflow: hidden;
+}
+.phase-card::before {
+  content: ''; position: absolute; top: 0; left: 0;
+  width: 4px; height: 100%;
+}
+.phase-1::before { background: var(--green); }
+.phase-2::before { background: var(--blue); }
+.phase-3::before { background: var(--orange); }
+.phase-4::before { background: var(--navy); }
+.phase-card .phase-header {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+}
+.phase-card .phase-badge {
+  padding: 4px 14px; border-radius: 20px; font-size: 9pt;
+  font-weight: 700; color: #fff; flex-shrink: 0;
+}
+.phase-1 .phase-badge { background: var(--green); }
+.phase-2 .phase-badge { background: var(--blue); }
+.phase-3 .phase-badge { background: var(--orange); }
+.phase-4 .phase-badge { background: var(--navy); }
+.phase-card .phase-name {
+  font-size: 13pt; font-weight: 700; color: var(--gray-800);
+}
+.phase-card .phase-period {
+  font-size: 9pt; color: var(--gray-400); margin-left: auto;
+}
+.phase-card ul {
+  padding-left: 20px; margin-bottom: 12px;
+}
+.phase-card li {
+  font-size: 10pt; color: var(--gray-600); margin-bottom: 4px;
+}
+.phase-card .phase-coverage {
+  display: flex; align-items: center; gap: 12px; margin-top: 8px;
+  padding-top: 12px; border-top: 1px solid var(--gray-100);
+}
+.phase-card .phase-coverage .cov-label {
+  font-size: 9pt; color: var(--gray-400); white-space: nowrap;
+}
+.phase-card .phase-coverage .cov-bar {
+  flex: 1; height: 10px; background: var(--gray-100); border-radius: 5px;
+  overflow: hidden;
+}
+.phase-card .phase-coverage .cov-fill {
+  height: 100%; border-radius: 5px; transition: width 0.8s ease;
+}
+.phase-card .phase-coverage .cov-val {
+  font-size: 11pt; font-weight: 800; min-width: 40px; text-align: right;
+}
+.phase-1 .cov-fill { background: var(--green); }
+.phase-1 .cov-val { color: var(--green); }
+.phase-2 .cov-fill { background: var(--blue); }
+.phase-2 .cov-val { color: var(--blue); }
+.phase-3 .cov-fill { background: var(--orange); }
+.phase-3 .cov-val { color: var(--orange); }
+.phase-4 .cov-fill { background: var(--navy); }
+.phase-4 .cov-val { color: var(--navy); }
+
+/* ===== Feasibility Section Headers ===== */
+.feasibility-header {
+  display: flex; align-items: center; gap: 12px;
+  margin: 28px 0 16px; padding-bottom: 10px;
+  border-bottom: 2px solid var(--gray-200);
+}
+.feasibility-header .fh-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14pt; color: #fff; flex-shrink: 0;
+}
+.feasibility-header .fh-icon.green { background: var(--green); }
+.feasibility-header .fh-icon.yellow { background: var(--yellow); }
+.feasibility-header .fh-icon.red { background: var(--red); }
+.feasibility-header .fh-title {
+  font-size: 12pt; font-weight: 700; color: var(--gray-800);
+}
+.feasibility-header .fh-count {
+  font-size: 10pt; color: var(--gray-400);
+}
+
+/* Confidence bar inline */
+.conf-bar {
+  display: inline-block; width: 60px; height: 8px;
+  background: var(--gray-100); border-radius: 4px; overflow: hidden;
+  vertical-align: middle; margin-right: 6px;
+}
+.conf-fill {
+  height: 100%; border-radius: 4px;
+}
+.conf-high .conf-fill { background: var(--green); }
+.conf-mid .conf-fill { background: var(--yellow); }
+.conf-low .conf-fill { background: var(--red); }
+
+/* ===== Hamburger & Overlay ===== */
+.menu-toggle {
+  display: none; position: fixed; top: 12px; left: 12px;
+  z-index: 1100; background: var(--navy); color: #fff;
+  border: none; border-radius: 6px; width: 40px; height: 40px;
+  font-size: 18pt; cursor: pointer;
+  align-items: center; justify-content: center;
+}
+.sidebar-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 999;
+}
+
+/* ===== Back to Top ===== */
+.back-top {
+  position: fixed; bottom: 24px; right: 24px; z-index: 900;
+  background: var(--orange); color: #fff; border: none;
+  border-radius: 50%; width: 50px; height: 50px;
+  font-size: 20px; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  transition: transform 0.2s, opacity 0.3s;
+  display: none; opacity: 0;
+}
+.back-top.visible { display: flex; align-items: center; justify-content: center; opacity: 1; }
+.back-top:hover { transform: translateY(-3px); }
+
+/* ===== Print Button ===== */
+.print-btn {
+  position: fixed; bottom: 24px; right: 84px; z-index: 900;
+  background: var(--navy); color: #fff; border: none;
+  border-radius: 50%; width: 50px; height: 50px;
+  font-size: 20px; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  transition: transform 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.print-btn:hover { transform: translateY(-3px); }
+
+/* ===== Responsive ===== */
+@media screen and (max-width: 900px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-overlay.open { display: block; }
+  .main-content { margin-left: 0; }
+  .menu-toggle { display: flex; align-items: center; justify-content: center; }
+  .cover { padding: 60px 24px 40px; min-height: auto; }
+  .cover h1 { font-size: 20pt; }
+  .cover .stats { flex-direction: column; }
+  .cover .stat-box { min-width: auto; }
+  .chapter-header { margin: 20px 16px 0; flex-direction: column; }
+  .chapter-number { min-width: auto; padding: 10px 16px; font-size: 14pt; }
+  .section { padding: 16px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .pipeline-wrap { flex-direction: column; }
+  .pipeline-arrow { transform: rotate(90deg); }
+  table.data-table { font-size: 8.5pt; }
+  table.data-table th, table.data-table td { padding: 6px 8px; }
+}
+
+/* ===== Print ===== */
+@media print {
+  .sidebar, .menu-toggle, .print-btn, .back-top, .sidebar-overlay { display: none !important; }
+  .main-content { margin-left: 0; }
+  .cover { padding: 40px; min-height: auto; page-break-after: always; }
+  .chapter-header { margin: 20px 0 0; }
+  .section { padding: 16px 0; }
+  .pipeline-detail, .phase-card, .boundary-box { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<!-- Mobile Menu Toggle -->
+<button class="menu-toggle" onclick="toggleSidebar()">&#9776;</button>
+<div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<!-- ===== SIDEBAR ===== -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h1>MARC21 자동생성<br>전략 리포트</h1>
+    <div class="subtitle">성균관대학교 도서관</div>
+  </div>
+  <div class="sidebar-nav" id="sidebarNav">
+    <a href="#cover" class="nav-main" data-section="cover">Cover</a>
+
+    <div class="nav-chapter-label">Chapters</div>
+
+    <div class="nav-group">
+      <a href="#ch1" class="nav-main nav-group-toggle" data-section="ch1" onclick="toggleNavGroup(this, event)">Ch1. 파이프라인 아키텍처 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch1-pipeline" class="nav-sub" data-section="ch1-pipeline">5단계 파이프라인</a>
+        <a href="#ch1-detail" class="nav-sub" data-section="ch1-detail">단계별 상세</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch2" class="nav-main nav-group-toggle" data-section="ch2" onclick="toggleNavGroup(this, event)">Ch2. 현행 데이터 자산 분석 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch2-schema" class="nav-sub" data-section="ch2-schema">DB 스키마</a>
+        <a href="#ch2-frbr" class="nav-sub" data-section="ch2-frbr">FRBR 커버리지</a>
+        <a href="#ch2-stats" class="nav-sub" data-section="ch2-stats">주요 통계</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch3" class="nav-main nav-group-toggle" data-section="ch3" onclick="toggleNavGroup(this, event)">Ch3. 알라딘 API 전체 스펙 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch3-endpoints" class="nav-sub" data-section="ch3-endpoints">4개 엔드포인트</a>
+        <a href="#ch3-basic" class="nav-sub" data-section="ch3-basic">기본 응답 필드</a>
+        <a href="#ch3-opt" class="nav-sub" data-section="ch3-opt">OptResult 확장</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch4" class="nav-main nav-group-toggle" data-section="ch4" onclick="toggleNavGroup(this, event)">Ch4. MARC 필드별 생성 가능성 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch4-possible" class="nav-sub" data-section="ch4-possible">가능 (12 필드)</a>
+        <a href="#ch4-partial" class="nav-sub" data-section="ch4-partial">부분 가능 (3 필드)</a>
+        <a href="#ch4-impossible" class="nav-sub" data-section="ch4-impossible">불가능 (3 필드)</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch5" class="nav-main nav-group-toggle" data-section="ch5" onclick="toggleNavGroup(this, event)">Ch5. GAP 보완 전략 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch5-082" class="nav-sub" data-section="ch5-082">5.1 DDC/청구기호 (해결됨)</a>
+        <a href="#ch5-650" class="nav-sub" data-section="ch5-650">5.2 주제명 650 (핵심 난제)</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch6" class="nav-main nav-group-toggle" data-section="ch6" onclick="toggleNavGroup(this, event)">Ch6. 데이터 소스 통합 설계 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch6-flow" class="nav-sub" data-section="ch6-flow">데이터 흐름</a>
+        <a href="#ch6-mapping" class="nav-sub" data-section="ch6-mapping">소스별 기여 매핑</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch7" class="nav-main nav-group-toggle" data-section="ch7" onclick="toggleNavGroup(this, event)">Ch7. 온톨로지 기반 로드맵 <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch7-phase1" class="nav-sub" data-section="ch7-phase1">Phase 1: 즉시 구현</a>
+        <a href="#ch7-phase2" class="nav-sub" data-section="ch7-phase2">Phase 2: 전거 연동</a>
+        <a href="#ch7-phase3" class="nav-sub" data-section="ch7-phase3">Phase 3: DDC 모델</a>
+        <a href="#ch7-phase4" class="nav-sub" data-section="ch7-phase4">Phase 4: 온톨로지</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <a href="#ch8" class="nav-main nav-group-toggle" data-section="ch8" onclick="toggleNavGroup(this, event)">Ch8. 로컬 MARC 필드 (9XX) <span class="arrow">&#9656;</span></a>
+      <div class="nav-children">
+        <a href="#ch8-overview" class="nav-sub" data-section="ch8-overview">9XX 현황 분석</a>
+        <a href="#ch8-900" class="nav-sub" data-section="ch8-900">900 한글 표기명</a>
+        <a href="#ch8-999" class="nav-sub" data-section="ch8-999">999/940/910 시스템 필드</a>
+        <a href="#ch8-strategy" class="nav-sub" data-section="ch8-strategy">자동 생성 전략</a>
+      </div>
+    </div>
+
+    <div class="nav-chapter-label" style="margin-top:12px; border-top:1px solid rgba(255,255,255,0.15); padding-top:12px;">Appendix</div>
+    <a href="#appendix" class="nav-main" data-section="appendix">부록: 외부 데이터 소스</a>
+  </div>
+</nav>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+
+<!-- ===== COVER ===== -->
+<div class="cover" id="cover">
+  <div class="logo">TENSW.AI LIBRARY INTELLIGENCE</div>
+  <h1>성균관대학교<br>MARC21 자동생성 전략 리포트</h1>
+  <div class="cover-subtitle">알라딘 Open API &times; FRBR 온톨로지 &times; DDC 분류 모델을 활용한<br>MARC 레코드 완전 자동화 전략</div>
+  <div class="stats">
+    <div class="stat-box">
+      <div class="num">361,353</div>
+      <div class="label">분석 대상 서지 레코드</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">18</div>
+      <div class="label">MARC 필수 생성 필드</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">3</div>
+      <div class="label">데이터 소스</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">95%</div>
+      <div class="label">목표 자동화율</div>
+    </div>
+  </div>
+  <div class="meta">
+    <span>Tensw.AI Library Intelligence</span>
+    <span>2026.03</span>
+    <span>v1.0</span>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 1: 파이프라인 아키텍처 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch1">
+  <div class="chapter-number">1</div>
+  <div class="chapter-title">
+    <h2>파이프라인 아키텍처</h2>
+    <div class="en">Pipeline Architecture</div>
+  </div>
+</div>
+
+<div class="section" id="ch1-pipeline">
+  <h3 class="section-title">5단계 MARC 자동생성 파이프라인</h3>
+  <p style="margin-bottom:16px; font-size:10pt; color:var(--gray-600);">ISBN 입력부터 MARC 레코드 출력까지 5단계로 구성된 파이프라인입니다. 각 단계는 독립적으로 설계되어 병렬 처리가 가능합니다.</p>
+
+  <div class="pipeline-wrap">
+    <div class="pipeline-stage">
+      <div class="stage-num">1</div>
+      <div class="stage-title">ISBN 수집</div>
+      <div class="stage-en">Acquisition</div>
+    </div>
+    <div class="pipeline-arrow">&rarr;</div>
+    <div class="pipeline-stage">
+      <div class="stage-num">2</div>
+      <div class="stage-title">알라딘 API 호출</div>
+      <div class="stage-en">External API</div>
+    </div>
+    <div class="pipeline-arrow">&rarr;</div>
+    <div class="pipeline-stage">
+      <div class="stage-num">3</div>
+      <div class="stage-title">FRBR Group 3 추출</div>
+      <div class="stage-en">Ontology</div>
+    </div>
+    <div class="pipeline-arrow">&rarr;</div>
+    <div class="pipeline-stage">
+      <div class="stage-num">4</div>
+      <div class="stage-title">DDC 분류</div>
+      <div class="stage-en">Classification</div>
+    </div>
+    <div class="pipeline-arrow">&rarr;</div>
+    <div class="pipeline-stage">
+      <div class="stage-num">5</div>
+      <div class="stage-title">MARC 레코드 생성</div>
+      <div class="stage-en">Output</div>
+    </div>
+  </div>
+</div>
+
+<div class="section" id="ch1-detail">
+  <h3 class="section-title">단계별 상세 설명</h3>
+
+  <div class="pipeline-detail">
+    <div class="pd-header">
+      <div class="pd-num">1</div>
+      <div class="pd-title">ISBN 수집</div>
+      <span class="pd-en">Acquisition</span>
+    </div>
+    <div class="pd-body">
+      대학 도서관 신규 도서 구입 리스트에서 ISBN을 추출합니다. 이미 확보된 프로세스이며, 기존 도서관 시스템의 발주/입고 데이터에서 ISBN을 자동으로 수집합니다.
+    </div>
+  </div>
+
+  <div class="pipeline-detail">
+    <div class="pd-header">
+      <div class="pd-num">2</div>
+      <div class="pd-title">알라딘 API 호출</div>
+      <span class="pd-en">External API</span>
+    </div>
+    <div class="pd-body">
+      ItemLookUp API로 서지 메타데이터를 수집합니다. <code style="background:var(--light-blue); padding:1px 6px; border-radius:3px; font-size:9pt;">OptResult</code> 파라미터를 활용하여 확장 데이터(목차, 저자 상세, 카테고리, 시리즈 등)를 추가 수집합니다.
+    </div>
+  </div>
+
+  <div class="pipeline-detail">
+    <div class="pd-header">
+      <div class="pd-num">3</div>
+      <div class="pd-title">FRBR Group 3 추출</div>
+      <span class="pd-en">Ontology</span>
+    </div>
+    <div class="pd-body">
+      알라딘 데이터와 DB 기존 FRBR 엔티티(장르, 개념, 객체, 사건, 장소, 인물, 대상독자, 목적)에서 주제를 분석합니다. 벡터 임베딩 기반 유사 도서 매칭을 통해 엔티티를 보강합니다.
+    </div>
+  </div>
+
+  <div class="pipeline-detail">
+    <div class="pd-header">
+      <div class="pd-num">4</div>
+      <div class="pd-title">DDC 분류</div>
+      <span class="pd-en">Classification</span>
+    </div>
+    <div class="pd-body">
+      벡터 임베딩 유사도 기반 DDC 추론과 알라딘 카테고리&rarr;DDC 매핑 테이블을 결합하여 DDC 분류기호를 결정합니다. Cutter-Sanborn 알고리즘으로 저자기호를 자동 생성합니다.
+    </div>
+  </div>
+
+  <div class="pipeline-detail">
+    <div class="pd-header">
+      <div class="pd-num">5</div>
+      <div class="pd-title">MARC 레코드 생성</div>
+      <span class="pd-en">Output</span>
+    </div>
+    <div class="pd-body">
+      18개 필수 필드를 자동 생성하고, 조건부 필드 규칙(번역서, 공저자, 시리즈 등)을 적용합니다. 필드 간 의존 관계 검증 및 MARC 형식 적합성 품질 검증을 수행합니다.
+    </div>
+  </div>
+
+  <div class="tip-box">
+    <div class="tip-title">Tip: 비동기 처리 설계</div>
+    <p>파이프라인은 Stage 2~5를 비동기로 처리하여, 대량 도서(1,000권 이상)도 수 분 내 처리 가능하도록 설계합니다.</p>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 2: 현행 데이터 자산 분석 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch2">
+  <div class="chapter-number">2</div>
+  <div class="chapter-title">
+    <h2>현행 데이터 자산 분석</h2>
+    <div class="en">Current Data Assets Analysis</div>
+  </div>
+</div>
+
+<div class="section" id="ch2-schema">
+  <h3 class="section-title">DB 스키마</h3>
+  <p style="margin-bottom:12px; font-size:10pt; color:var(--gray-600);">MARC 자동생성에 활용 가능한 현행 데이터베이스 테이블 구조입니다.</p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>테이블</th>
+        <th>레코드 수</th>
+        <th>주요 필드</th>
+        <th>역할</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>book_test_final</strong></td>
+        <td class="num">361,353</td>
+        <td>isbn, title, genre, concept, object, event, place, character, audience, purpose</td>
+        <td>FRBR 엔티티</td>
+      </tr>
+      <tr>
+        <td><strong>skku_biblio_test_final</strong></td>
+        <td class="num">361,353</td>
+        <td>content (MARC JSON), isbn, title, author</td>
+        <td>서지/MARC 데이터</td>
+      </tr>
+      <tr>
+        <td><strong>work_test_final</strong></td>
+        <td class="num">315,536</td>
+        <td>isbn, embeddings (13종)</td>
+        <td>벡터 임베딩</td>
+      </tr>
+      <tr>
+        <td><strong>snippet_test_final</strong></td>
+        <td class="num">200,283</td>
+        <td>isbn, snippet</td>
+        <td>텍스트 스니펫</td>
+      </tr>
+      <tr>
+        <td><strong>md_comment_test_final</strong></td>
+        <td class="num">5,986</td>
+        <td>isbn, comment</td>
+        <td>MD 서평</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section" id="ch2-frbr">
+  <h3 class="section-title">FRBR Group 3 엔티티 커버리지</h3>
+  <p style="margin-bottom:16px; font-size:10pt; color:var(--gray-600);">book_test_final 테이블의 361,353건 기준, 각 FRBR 엔티티의 비공백(non-null) 비율입니다.</p>
+
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">purpose (목적)</span><span class="val">99.2%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-green" style="width:99.2%">99.2%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">audience (대상독자)</span><span class="val">98.8%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-green" style="width:98.8%">98.8%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">genre (장르)</span><span class="val">97.1%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-blue" style="width:97.1%">97.1%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">concept (개념)</span><span class="val">95.1%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-blue" style="width:95.1%">95.1%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">object (객체)</span><span class="val">77.2%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-purple" style="width:77.2%">77.2%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">character (인물)</span><span class="val">51.1%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-orange" style="width:51.1%">51.1%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">place (장소)</span><span class="val">49.5%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-orange" style="width:49.5%">49.5%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">event (사건)</span><span class="val">39.1%</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-red" style="width:39.1%">39.1%</div></div>
+  </div>
+</div>
+
+<div class="section" id="ch2-stats">
+  <h3 class="section-title">주요 통계</h3>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="number orange">100%</div>
+      <div class="label">ISBN 커버리지</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">22.7%</div>
+      <div class="label">번역서 비율 (041)</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">50.9%</div>
+      <div class="label">650 주제명 커버리지</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">315,536</div>
+      <div class="label">벡터 임베딩 보유 (건)</div>
+    </div>
+  </div>
+
+  <div class="insight-box">
+    <h4>핵심 인사이트</h4>
+    <p>FRBR Group 3 엔티티의 커버리지가 높아(평균 76%), 이를 LCSH/NKSH 매핑의 기반 데이터로 활용 가능합니다. 특히 genre(97.1%)와 concept(95.1%)는 주제명 생성에 직접 활용할 수 있습니다.</p>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 3: 알라딘 API 전체 스펙 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch3">
+  <div class="chapter-number">3</div>
+  <div class="chapter-title">
+    <h2>알라딘 API 전체 스펙</h2>
+    <div class="en">Aladin API Full Specification</div>
+  </div>
+</div>
+
+<div class="section" id="ch3-endpoints">
+  <h3 class="section-title">4개 엔드포인트</h3>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>엔드포인트</th>
+        <th>URL</th>
+        <th>용도</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>ItemSearch</strong></td>
+        <td><code>/ItemSearch.aspx</code></td>
+        <td>키워드/제목/저자 검색</td>
+      </tr>
+      <tr>
+        <td><strong>ItemList</strong></td>
+        <td><code>/ItemList.aspx</code></td>
+        <td>신간/베스트/주목 리스트</td>
+      </tr>
+      <tr>
+        <td><strong>ItemLookUp</strong></td>
+        <td><code>/ItemLookUp.aspx</code></td>
+        <td>ISBN 단건 조회 <span class="tag tag-orange">핵심</span></td>
+      </tr>
+      <tr>
+        <td><strong>ItemOffStoreList</strong></td>
+        <td><code>/ItemOffStoreList.aspx</code></td>
+        <td>오프라인 매장 재고</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section" id="ch3-basic">
+  <h3 class="section-title">ItemLookUp 기본 응답 필드</h3>
+  <p style="margin-bottom:12px; font-size:10pt; color:var(--gray-600);">별도 OptResult 파라미터 없이 기본으로 반환되는 필드와 MARC 매핑 가능성입니다.</p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>알라딘 필드</th>
+        <th>설명</th>
+        <th>매핑 가능 MARC 필드</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>title</code></td>
+        <td>도서명</td>
+        <td class="marc-field">245 $a</td>
+      </tr>
+      <tr>
+        <td><code>author</code></td>
+        <td>저자명 (쉼표 구분)</td>
+        <td class="marc-field">100, 700</td>
+      </tr>
+      <tr>
+        <td><code>publisher</code></td>
+        <td>출판사명</td>
+        <td class="marc-field">260/264 $b</td>
+      </tr>
+      <tr>
+        <td><code>pubDate</code></td>
+        <td>출판일 (YYYY-MM-DD)</td>
+        <td class="marc-field">260/264 $c, 008</td>
+      </tr>
+      <tr>
+        <td><code>isbn</code></td>
+        <td>ISBN10</td>
+        <td class="marc-field">020 $a</td>
+      </tr>
+      <tr>
+        <td><code>isbn13</code></td>
+        <td>ISBN13</td>
+        <td class="marc-field">020 $a</td>
+      </tr>
+      <tr>
+        <td><code>categoryId</code></td>
+        <td>알라딘 분류 ID</td>
+        <td>(DDC 매핑 테이블 경유)</td>
+      </tr>
+      <tr>
+        <td><code>categoryName</code></td>
+        <td>분류명 (계층 경로)</td>
+        <td class="marc-field">653 $a</td>
+      </tr>
+      <tr>
+        <td><code>cover</code></td>
+        <td>표지 이미지 URL</td>
+        <td class="marc-field">856 $u</td>
+      </tr>
+      <tr>
+        <td><code>description</code></td>
+        <td>짧은 소개문</td>
+        <td class="marc-field">520 $a</td>
+      </tr>
+      <tr>
+        <td><code>mallType</code></td>
+        <td>매체 유형 (Book/eBook/...)</td>
+        <td class="marc-field">007, 008</td>
+      </tr>
+      <tr>
+        <td><code>adult</code></td>
+        <td>성인용 여부</td>
+        <td class="marc-field">521</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section" id="ch3-opt">
+  <h3 class="section-title">OptResult 확장 필드</h3>
+  <p style="margin-bottom:12px; font-size:10pt; color:var(--gray-600);">ItemLookUp 호출 시 OptResult 파라미터를 추가하면 얻을 수 있는 확장 데이터입니다.</p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>OptResult 파라미터</th>
+        <th>응답 필드</th>
+        <th>매핑 가능 MARC 필드</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>Toc</code></td>
+        <td>toc (목차)</td>
+        <td class="marc-field">505 $a</td>
+      </tr>
+      <tr>
+        <td><code>fulldescription</code></td>
+        <td>fullDescription (상세 소개)</td>
+        <td class="marc-field">520 $a</td>
+      </tr>
+      <tr>
+        <td><code>Story</code></td>
+        <td>story (출판사 서평)</td>
+        <td class="marc-field">520 $a</td>
+      </tr>
+      <tr>
+        <td><code>phraseList</code></td>
+        <td>phraseList (인용구 목록)</td>
+        <td>(참고 데이터)</td>
+      </tr>
+      <tr>
+        <td><code>categoryIdList</code></td>
+        <td>categoryIdList (다중 카테고리)</td>
+        <td class="marc-field">082 매핑 후보 복수</td>
+      </tr>
+      <tr>
+        <td><code>authors</code></td>
+        <td>authors (저자 상세: 이름, 역할, authorType)</td>
+        <td class="marc-field">100, 700 $e</td>
+      </tr>
+      <tr>
+        <td><code>packing</code></td>
+        <td>packing (판형/무게/쪽수)</td>
+        <td class="marc-field">300 $a, $c</td>
+      </tr>
+      <tr>
+        <td><code>seriesInfo</code></td>
+        <td>seriesInfo (시리즈명/번호)</td>
+        <td class="marc-field">490, 830</td>
+      </tr>
+      <tr>
+        <td><code>mdRecommendList</code></td>
+        <td>mdRecommendList (MD 추천사)</td>
+        <td>(참고 데이터)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="tip-box">
+    <div class="tip-title">Tip: OptResult 전체 활성화</div>
+    <p>현재 알라딘 API 코드는 cover(썸네일)만 조회하고 있으나, OptResult 파라미터를 모두 활성화하면 MARC 필수 필드의 70% 이상을 직접 채울 수 있습니다.</p>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 4: MARC 필드별 생성 가능성 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch4">
+  <div class="chapter-number">4</div>
+  <div class="chapter-title">
+    <h2>MARC 필드별 생성 가능성</h2>
+    <div class="en">Field-by-Field Feasibility Analysis</div>
+  </div>
+</div>
+
+<div class="section" id="ch4-possible">
+  <!-- GREEN: 가능 -->
+  <div class="feasibility-header">
+    <div class="fh-icon green">&#10003;</div>
+    <div>
+      <div class="fh-title">가능 (Directly Possible)</div>
+      <div class="fh-count">12개 필드 &mdash; 알라딘 API 데이터로 직접 매핑 가능</div>
+    </div>
+    <span class="tag tag-green" style="margin-left:auto;">GREEN</span>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>MARC 필드</th>
+        <th>필드명</th>
+        <th>데이터 소스</th>
+        <th>매핑 방법</th>
+        <th>신뢰도</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="marc-field">020</td>
+        <td>ISBN</td>
+        <td>입력값 (ISBN 자체)</td>
+        <td>직접 사용</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:100%"></span></span><strong style="color:var(--green);">100%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">245</td>
+        <td>서명</td>
+        <td>Aladin title</td>
+        <td>직접 매핑 + $d 저자정보 결합</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:99%"></span></span><strong style="color:var(--green);">99%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">100</td>
+        <td>기본표목(저자)</td>
+        <td>Aladin authors (OptResult)</td>
+        <td>authorType="author" 첫 번째 &rarr; 100</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:95%"></span></span><strong style="color:var(--green);">95%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">700</td>
+        <td>부출표목</td>
+        <td>Aladin authors (OptResult)</td>
+        <td>authorType별 분리, $e 역할어 매핑</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:95%"></span></span><strong style="color:var(--green);">95%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">260/264</td>
+        <td>발행사항</td>
+        <td>Aladin publisher + pubDate</td>
+        <td>$a 발행지 추론, $b 출판사, $c 연도</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:90%"></span></span><strong style="color:var(--green);">90%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">300</td>
+        <td>형태사항</td>
+        <td>Aladin packing (OptResult)</td>
+        <td>쪽수&rarr;$a, 크기&rarr;$c</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:85%"></span></span><strong style="color:var(--green);">85%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">041</td>
+        <td>언어부호</td>
+        <td>Aladin + 제목/저자 분석</td>
+        <td>한글/영문 판별 + 번역서 감지</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:90%"></span></span><strong style="color:var(--green);">90%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">250</td>
+        <td>판사항</td>
+        <td>Aladin title 분석</td>
+        <td>정규식으로 "개정판", "2nd ed." 추출</td>
+        <td><span class="conf-bar conf-mid"><span class="conf-fill" style="width:80%"></span></span><strong style="color:var(--yellow);">80%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">490/830</td>
+        <td>총서사항</td>
+        <td>Aladin seriesInfo (OptResult)</td>
+        <td>시리즈명&rarr;$a, 번호&rarr;$v</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:90%"></span></span><strong style="color:var(--green);">90%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">505</td>
+        <td>내용주기</td>
+        <td>Aladin toc (OptResult)</td>
+        <td>목차 텍스트&rarr;$a</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:95%"></span></span><strong style="color:var(--green);">95%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">520</td>
+        <td>요약주기</td>
+        <td>Aladin fullDescription/story</td>
+        <td>상세소개&rarr;$a</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:95%"></span></span><strong style="color:var(--green);">95%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">653</td>
+        <td>비통제색인어</td>
+        <td>Aladin categoryName</td>
+        <td>카테고리 경로 파싱&rarr;키워드</td>
+        <td><span class="conf-bar conf-high"><span class="conf-fill" style="width:85%"></span></span><strong style="color:var(--green);">85%</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section" id="ch4-partial">
+  <!-- YELLOW: 부분 가능 -->
+  <div class="feasibility-header">
+    <div class="fh-icon yellow">&#9888;</div>
+    <div>
+      <div class="fh-title">부분 가능 (Partially Possible)</div>
+      <div class="fh-count">3개 필드 &mdash; 일부 위치는 기본값 처리 필요</div>
+    </div>
+    <span class="tag tag-yellow" style="margin-left:auto;">YELLOW</span>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>MARC 필드</th>
+        <th>필드명</th>
+        <th>데이터 소스</th>
+        <th>매핑 방법</th>
+        <th>신뢰도</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="marc-field">008</td>
+        <td>부호화정보</td>
+        <td>Aladin pubDate + mallType + 언어감지</td>
+        <td>날짜, 국가코드, 언어코드 채움. 문학형식/전기 등 일부 위치는 기본값</td>
+        <td><span class="conf-bar conf-mid"><span class="conf-fill" style="width:70%"></span></span><strong style="color:var(--yellow);">70%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">007</td>
+        <td>물리적기술</td>
+        <td>Aladin mallType</td>
+        <td>Book&rarr;'ta', eBook&rarr;'cr' 매핑. 세부 위치는 기본값</td>
+        <td><span class="conf-bar conf-mid"><span class="conf-fill" style="width:75%"></span></span><strong style="color:var(--yellow);">75%</strong></td>
+      </tr>
+      <tr>
+        <td class="marc-field">900</td>
+        <td>로컬(한글표기)</td>
+        <td>Aladin authors</td>
+        <td>외국인 저자 한글 표기 추출. authors 데이터에 한글명 포함 시 사용</td>
+        <td><span class="conf-bar conf-mid"><span class="conf-fill" style="width:80%"></span></span><strong style="color:var(--yellow);">80%</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section" id="ch4-impossible">
+  <!-- RED: 불가능 -->
+  <div class="feasibility-header">
+    <div class="fh-icon red">&#10007;</div>
+    <div>
+      <div class="fh-title">불가능 (Impossible without External Data)</div>
+      <div class="fh-count">3개 필드 &mdash; 별도 모델 또는 외부 데이터 연동 필요</div>
+    </div>
+    <span class="tag tag-red" style="margin-left:auto;">RED</span>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>MARC 필드</th>
+        <th>필드명</th>
+        <th>문제</th>
+        <th>필요 조치</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="marc-field">082</td>
+        <td>DDC 분류기호</td>
+        <td>알라딘 상업 분류 &ne; DDC 학술 분류</td>
+        <td>별도 DDC 분류 모델 필요</td>
+      </tr>
+      <tr>
+        <td class="marc-field">090</td>
+        <td>청구기호</td>
+        <td>082에 의존 + Cutter-Sanborn 저자기호</td>
+        <td>082 해결 후 파생 생성</td>
+      </tr>
+      <tr>
+        <td class="marc-field">650</td>
+        <td>주제명(LCSH)</td>
+        <td>통제어휘(LCSH/NKSH) 매핑 불가</td>
+        <td>전거 데이터베이스 연동 필요</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 5: GAP 보완 전략 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch5">
+  <div class="chapter-number">5</div>
+  <div class="chapter-title">
+    <h2>GAP 보완 전략: 주제명이 핵심이다</h2>
+    <div class="en">Gap Remediation &mdash; Subject Headings as the Critical Challenge</div>
+  </div>
+</div>
+
+<!-- 5.1 DDC -->
+<div class="section" id="ch5-082">
+  <h3 class="section-title">5.1 DDC 분류기호 (082) &amp; 청구기호 (090) &mdash; 이미 해결된 문제</h3>
+
+  <div class="tip-box" style="background:#e8f5e9; border-left-color:var(--green);">
+    <div class="tip-title" style="color:var(--green);">DDC 분류사전 구축 완료</div>
+    <p><strong>「성균관대학교 DDC 6자리 분류 사전」</strong>이 이미 구축되어 있습니다. 274,733권의 장서에서 4,765개 DDC 코드, 39,146개 고유 6자리 분류 코드가 매핑되어 있으므로, <strong>온톨로지만 잘 구축되면 DDC 매칭 자체는 문제가 아닙니다.</strong></p>
+    <p style="margin-top:8px;">090 청구기호 역시 082 DDC에서 파생되며, Cutter-Sanborn 알고리즘(공개)으로 저자기호를 자동 생성할 수 있습니다. 따라서 082/090은 전략적 우선순위에서 하향 조정합니다.</p>
+  </div>
+
+  <div class="sub-title">잔여 과제: 온톨로지 연결</div>
+  <p style="font-size:10pt; color:var(--gray-600); margin-bottom:12px;">
+    DDC 분류사전의 코드 자체는 준비되어 있으나, 신규 도서를 올바른 DDC 코드에 연결하는 <strong>분류 추론 엔진</strong>은 별도로 필요합니다.
+    이는 벡터 임베딩 유사도(315,536건) + 알라딘 categoryId 매핑으로 해결 가능합니다.
+  </p>
+</div>
+
+<!-- 5.2 주제명 (650) - 핵심 난제 -->
+<div class="section" id="ch5-650">
+  <h3 class="section-title">5.2 주제명 (650) &mdash; 핵심 난제: 비통제 개념에서 통제어휘로</h3>
+
+  <div class="boundary-box" style="background:#fee2e2; border-color:#fca5a5;">
+    <h4 style="color:#991b1b;">이것이 MARC 자동생성의 진짜 핵심 과제입니다</h4>
+    <p style="font-size:10pt; color:#444; line-height:1.8;">
+      082 DDC와 090 청구기호는 DDC 분류사전이 이미 구축되어 있어 기술적으로 해결 가능합니다.
+      그러나 <strong>650 주제명은 본질적으로 다른 차원의 문제</strong>입니다.
+      현재 FRBR 데이터베이스에서 추출한 '주제(concept)'는 <strong>정확한 통제 규정 없이</strong> 뽑은 것이며,
+      서지학에서 MARC 650에 들어가는 '주제'는 <strong>엄격한 전거 통제(LCSH/NKSH)</strong>를 따라야 합니다.
+      이 두 체계 사이의 간극을 메우는 것이 자동화의 성패를 좌우합니다.
+    </p>
+  </div>
+
+  <!-- 5.2.1 현황 진단 -->
+  <div class="sub-title">5.2.1 현황 진단: 두 체계의 본질적 차이</div>
+
+  <div class="stats-grid" style="grid-template-columns: 1fr 1fr;">
+    <div class="stat-card" style="border-left:4px solid var(--orange);">
+      <div class="number orange">414,908</div>
+      <div class="label">FRBR 고유 concept 수<br>(비통제, 한국어, 추상적 주제어)</div>
+    </div>
+    <div class="stat-card" style="border-left:4px solid var(--navy);">
+      <div class="number">51,114</div>
+      <div class="label">기존 MARC 650 고유 표목 수<br>(통제, LCSH 91.2%, 학술 용어)</div>
+    </div>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:15%;">구분</th>
+        <th style="width:42%;">FRBR concept (현재 DB)</th>
+        <th style="width:42%;">MARC 650 (목표)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>어휘 유형</strong></td>
+        <td><span class="tag tag-red">비통제 (Uncontrolled)</span> 자유 키워드</td>
+        <td><span class="tag tag-green">통제 (Controlled)</span> 전거 어휘</td>
+      </tr>
+      <tr>
+        <td><strong>언어</strong></td>
+        <td>한국어 (사랑, 성장, 정체성, 행복...)</td>
+        <td>영어 LCSH 81% + 한국주제명 17%</td>
+      </tr>
+      <tr>
+        <td><strong>성격</strong></td>
+        <td>추상적/주제적 (thematic concepts)</td>
+        <td>학문적/분류적 (disciplinary terms)</td>
+      </tr>
+      <tr>
+        <td><strong>규모</strong></td>
+        <td>414,908개 고유값 (도서당 평균 26.4개)</td>
+        <td>51,114개 고유 표목 (도서당 평균 6.5개)</td>
+      </tr>
+      <tr>
+        <td><strong>계층 구조</strong></td>
+        <td>없음 (flat list)</td>
+        <td>있음 (BT/NT/RT 관계, 세목 $x/$z/$v)</td>
+      </tr>
+      <tr>
+        <td><strong>전거 제어</strong></td>
+        <td>없음</td>
+        <td>LCSH Authority / 한국주제명표목표</td>
+      </tr>
+      <tr>
+        <td><strong>예시</strong></td>
+        <td>사랑, 성장, 정체성, 행복, 정의, 자유, 성공, 정치...</td>
+        <td>Law, Photography, Machine learning, English language, Democracy...</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="insight-box">
+    <h4>핵심 문제: 패러다임의 차이</h4>
+    <p>FRBR concept "사랑"은 인간 보편의 추상 주제이지만, LCSH에서 "Love"는 <code>BF575.L8</code>(감정의 심리학) 아래의 통제 표목으로, 세목과 함께 <code>Love&mdash;Religious aspects&mdash;Christianity</code>처럼 구조화됩니다. <strong>단순 번역이 아니라 학문 체계 내에서의 재배치</strong>가 필요합니다.</p>
+    <p style="margin-top:8px;">또한 FRBR concept 하나(예: "민주주의")가 LCSH에서는 Democracy, Democratic government, Democratization, Political participation 등 여러 표목에 매핑될 수 있습니다(1:N 관계).</p>
+  </div>
+
+  <!-- 5.2.2 성대 650 실증 데이터 -->
+  <div class="sub-title">5.2.2 성균관대 650 필드 실증 분석</div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="number" style="color:var(--red);">38.1%</div>
+      <div class="label">650 미부여 레코드<br>(137,810건)</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">334,432</div>
+      <div class="label">전체 650 인스턴스<br>(반복 포함)</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">91.2%</div>
+      <div class="label">ind2=0 (LCSH)<br>주 전거 체계</div>
+    </div>
+    <div class="stat-card">
+      <div class="number">5.1%</div>
+      <div class="label">ind2=2 (MeSH)<br>의학 주제명</div>
+    </div>
+  </div>
+
+  <p style="font-size:10pt; color:var(--gray-600); margin-bottom:12px;">650 인디케이터2(주제명 체계) 분포:</p>
+
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">ind2=0 : LCSH (Library of Congress)</span><span class="val">304,985건 (91.2%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-navy" style="width:91.2%">91.2%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">ind2=2 : MeSH (의학주제명)</span><span class="val">17,175건 (5.1%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-blue" style="width:5.1%"></div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">ind2=7 : Subfield $2 지정</span><span class="val">4,191건 (1.3%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-purple" style="width:1.3%"></div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">ind2=1 : LC 아동주제명</span><span class="val">3,876건 (1.2%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-teal" style="width:1.2%"></div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">ind2=8 : 한국주제명(로컬)</span><span class="val">361건 (0.1%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-orange" style="width:0.5%"></div></div>
+  </div>
+
+  <div class="tip-box">
+    <div class="tip-title">시사점: LCSH 중심 전략 필수</div>
+    <p>성균관대 650 데이터의 <strong>91.2%가 LCSH</strong>를 전거 체계로 사용합니다. 자동 생성 시에도 LCSH를 1차 전거로 삼아야 하며, 한국주제명(ind2=8)은 보조적으로 사용합니다. 의학 분야는 MeSH(ind2=2, 5.1%)를 별도 처리해야 합니다.</p>
+  </div>
+
+  <!-- 5.2.3 FRBR concept 상위 분포 -->
+  <div class="sub-title">5.2.3 FRBR concept vs LCSH: 실제 데이터 비교</div>
+
+  <div style="display:flex; gap:24px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:280px;">
+      <p style="font-size:10pt; font-weight:700; color:var(--orange); margin-bottom:8px;">FRBR concept 상위 10 (비통제)</p>
+      <table class="data-table" style="font-size:9pt;">
+        <thead><tr><th>#</th><th>concept</th><th>빈도</th></tr></thead>
+        <tbody>
+          <tr><td class="rank">1</td><td>사랑</td><td class="num">10,184</td></tr>
+          <tr><td class="rank">2</td><td>성장</td><td class="num">8,590</td></tr>
+          <tr><td class="rank">3</td><td>정체성</td><td class="num">6,212</td></tr>
+          <tr><td class="rank">4</td><td>행복</td><td class="num">6,135</td></tr>
+          <tr><td class="rank">5</td><td>정의</td><td class="num">5,889</td></tr>
+          <tr><td class="rank">6</td><td>자유</td><td class="num">5,346</td></tr>
+          <tr><td class="rank">7</td><td>성공</td><td class="num">4,889</td></tr>
+          <tr><td class="rank">8</td><td>정치</td><td class="num">4,743</td></tr>
+          <tr><td class="rank">9</td><td>희망</td><td class="num">4,494</td></tr>
+          <tr><td class="rank">10</td><td>민주주의</td><td class="num">4,457</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="flex:1; min-width:280px;">
+      <p style="font-size:10pt; font-weight:700; color:var(--navy); margin-bottom:8px;">MARC 650 상위 10 (LCSH 통제)</p>
+      <table class="data-table" style="font-size:9pt;">
+        <thead><tr><th>#</th><th>LCSH heading</th><th>빈도</th></tr></thead>
+        <tbody>
+          <tr><td class="rank">1</td><td>English language</td><td class="num">1,877</td></tr>
+          <tr><td class="rank">2</td><td>Law</td><td class="num">1,416</td></tr>
+          <tr><td class="rank">3</td><td>Social sciences</td><td class="num">1,109</td></tr>
+          <tr><td class="rank">4</td><td>Architecture</td><td class="num">1,083</td></tr>
+          <tr><td class="rank">5</td><td>Education</td><td class="num">888</td></tr>
+          <tr><td class="rank">6</td><td>Science</td><td class="num">874</td></tr>
+          <tr><td class="rank">7</td><td>Women</td><td class="num">795</td></tr>
+          <tr><td class="rank">8</td><td>Economics</td><td class="num">721</td></tr>
+          <tr><td class="rank">9</td><td>Political science</td><td class="num">674</td></tr>
+          <tr><td class="rank">10</td><td>Mathematics</td><td class="num">646</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="insight-box">
+    <h4>어휘 수준의 단절</h4>
+    <p>FRBR concept의 "사랑(10,184건)"은 추상적 감정이고, LCSH의 "English language(1,877건)"는 구체적 학문 분야입니다. <strong>같은 책에 대해 완전히 다른 층위에서 주제를 서술</strong>하고 있습니다. 단순 번역 매핑(사랑&rarr;Love)으로는 LCSH 전거 형식을 만족시킬 수 없습니다.</p>
+    <p style="margin-top:8px;">예를 들어 "사랑"이라는 concept을 가진 도서가 실제로 받아야 할 LCSH는 도서 내용에 따라 <code>Love</code>, <code>Love stories</code>, <code>Love&mdash;Religious aspects</code>, <code>Interpersonal relations</code>, <code>Marriage</code> 등 전혀 다른 표목이 됩니다.</p>
+  </div>
+
+  <!-- 5.2.4 650 서브필드 구조 -->
+  <div class="sub-title">5.2.4 MARC 650의 서브필드 구조와 통제 규칙</div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>서브필드</th>
+        <th>명칭</th>
+        <th>통제 규칙</th>
+        <th>예시</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="marc-field">$a</td>
+        <td>주제어 (Topical term)</td>
+        <td>LCSH Authority 표준형 필수</td>
+        <td>Machine learning</td>
+      </tr>
+      <tr>
+        <td class="marc-field">$x</td>
+        <td>일반세목 (General subdivision)</td>
+        <td>LCSH Free-floating subdivisions</td>
+        <td>Mathematics</td>
+      </tr>
+      <tr>
+        <td class="marc-field">$z</td>
+        <td>지리적세목 (Geographic subdivision)</td>
+        <td>LCSH geographic names authority</td>
+        <td>United States</td>
+      </tr>
+      <tr>
+        <td class="marc-field">$v</td>
+        <td>형식세목 (Form subdivision)</td>
+        <td>LCSH form subdivision list</td>
+        <td>Biography</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p style="font-size:10pt; color:var(--gray-600); margin:12px 0;">
+    실제 650 구성 예시: <code style="background:var(--light-blue); padding:2px 8px; border-radius:3px;">650 _0 $a Economists $z United States $v Biography</code>
+  </p>
+
+  <!-- 5.2.5 보완 전략 -->
+  <div class="sub-title">5.2.5 다층 보완 전략 (5-Layer Approach)</div>
+
+  <p style="font-size:10pt; color:var(--gray-600); margin-bottom:16px;">
+    FRBR 비통제 concept에서 LCSH 통제 주제명으로의 전환은 단일 방법으로 해결할 수 없습니다. 5개 레이어를 결합하는 다층 전략이 필요합니다.
+  </p>
+
+  <div class="boundary-box">
+    <h4>650 주제명 다층 보완 전략</h4>
+    <table>
+      <thead>
+        <tr>
+          <th>레이어</th>
+          <th>전략</th>
+          <th>방법</th>
+          <th>기대 커버리지</th>
+          <th>난이도</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>L1</strong></td>
+          <td><strong>기존 650 학습</strong></td>
+          <td>기존 361K 레코드에서 FRBR concept &harr; LCSH 650 공존 패턴을 학습하여 매핑 테이블 자동 구축. 도서당 concept+genre 조합 &rarr; 실제 부여된 650 표목 추출</td>
+          <td><strong style="color:var(--green);">65~75%</strong></td>
+          <td><span class="tag tag-yellow">중</span></td>
+        </tr>
+        <tr>
+          <td><strong>L2</strong></td>
+          <td><strong>벡터 임베딩 k-NN</strong></td>
+          <td>신규 도서의 임베딩과 기존 도서의 임베딩 유사도 계산 &rarr; 유사 도서에 부여된 650 표목을 후보로 추천 (315,536건 활용)</td>
+          <td><strong style="color:var(--green);">60~70%</strong></td>
+          <td><span class="tag tag-yellow">중</span></td>
+        </tr>
+        <tr>
+          <td><strong>L3</strong></td>
+          <td><strong>SEOJI/국립중앙도서관</strong></td>
+          <td>ISBN으로 국립중앙도서관 서지 조회 &rarr; 이미 부여된 LCSH/한국주제명 가져오기</td>
+          <td><strong style="color:var(--yellow);">40~50%</strong></td>
+          <td><span class="tag tag-green">하</span></td>
+        </tr>
+        <tr>
+          <td><strong>L4</strong></td>
+          <td><strong>LCSH Authority 매칭</strong></td>
+          <td>FRBR concept을 영어 번역 후 LCSH Authority File(id.loc.gov)에서 BT/NT/RT 탐색으로 최적 표목 선택</td>
+          <td><strong style="color:var(--yellow);">50~60%</strong></td>
+          <td><span class="tag tag-red">상</span></td>
+        </tr>
+        <tr>
+          <td><strong>L5</strong></td>
+          <td><strong>LLM 기반 주제명 생성</strong></td>
+          <td>도서 제목 + 저자 + 목차 + 요약을 LLM에 입력하여 LCSH 형식의 주제명을 직접 생성 (Few-shot with existing 650 examples)</td>
+          <td><strong style="color:var(--green);">70~80%</strong></td>
+          <td><span class="tag tag-yellow">중</span></td>
+        </tr>
+        <tr style="background:var(--light-blue);">
+          <td><strong>&sum;</strong></td>
+          <td><strong>앙상블 통합</strong></td>
+          <td>L1~L5 결과를 신뢰도 가중 투표(weighted voting)로 병합. 2개 이상 레이어에서 동일 표목 추천 시 채택</td>
+          <td><strong style="color:var(--green);">80~90%</strong></td>
+          <td><span class="tag tag-red">상</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="insight-box">
+    <h4>레이어 1이 핵심: 기존 데이터에서 배우기</h4>
+    <p><strong>FRBR concept이 있고 동시에 650이 있는 레코드</strong>를 분석하면, concept 조합이 어떤 LCSH 표목으로 실현되었는지 패턴을 추출할 수 있습니다.
+    예: concept="민주주의" + genre="정치학" &rarr; 650 $a "Democracy" 또는 "Political science"가 실제로 부여된 사례를 학습합니다.</p>
+    <p style="margin-top:8px;">현재 DB에서 concept과 650이 동시에 존재하는 레코드 수를 분석하면, 이 학습 데이터의 규모를 파악할 수 있습니다. concept 커버리지가 95.1%이고 650 커버리지가 약 62%이므로, <strong>약 200,000건 이상</strong>의 학습 데이터 쌍을 확보할 수 있을 것으로 예상됩니다.</p>
+  </div>
+
+  <div class="tip-box">
+    <div class="tip-title">Tip: 레이어 5 (LLM) 활용의 현실성</div>
+    <p>GPT-4/Claude 등 최신 LLM은 LCSH Authority File의 구조를 이해하고 있습니다. 도서 메타데이터(제목, 저자, 목차, 요약)를 입력하고, 기존 성대 650 데이터 패턴을 Few-shot 예시로 제공하면, <strong>LCSH 형식에 맞는 주제명을 직접 생성</strong>할 수 있습니다. 이 방식은 FRBR concept에 의존하지 않으므로, concept이 없는 신규 도서에도 적용 가능합니다.</p>
+  </div>
+
+  <!-- 5.2.6 통제어휘 대응 전략 -->
+  <div class="sub-title">5.2.6 통제어휘(LCSH/NKSH) 대응 설계</div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>자료 유형</th>
+        <th>1차 전거</th>
+        <th>ind2</th>
+        <th>근거</th>
+        <th>비율 (현재)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>영문 자료</td>
+        <td><strong>LCSH</strong></td>
+        <td>0</td>
+        <td>Library of Congress Subject Headings</td>
+        <td>91.2%</td>
+      </tr>
+      <tr>
+        <td>의학 자료</td>
+        <td><strong>MeSH</strong></td>
+        <td>2</td>
+        <td>Medical Subject Headings</td>
+        <td>5.1%</td>
+      </tr>
+      <tr>
+        <td>한국어 자료 (보충)</td>
+        <td><strong>한국주제명표목표</strong></td>
+        <td>8</td>
+        <td>국립중앙도서관 주제명</td>
+        <td>0.1% (강화 필요)</td>
+      </tr>
+      <tr>
+        <td>특수 분야</td>
+        <td><strong>전문 시소러스</strong></td>
+        <td>7 ($2 지정)</td>
+        <td>$2에 시소러스 코드 명시</td>
+        <td>1.3%</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="insight-box">
+    <h4>한국주제명 강화 전략</h4>
+    <p>현재 한국주제명(ind2=8) 사용률이 <strong>0.1%(361건)</strong>로 극히 낮습니다. 한국어 자료(52%)에 대해 LCSH만으로 주제를 부여하면 한국 고유 개념의 검색성이 떨어집니다. 자동 생성 시 <strong>LCSH(ind2=0)를 기본으로 부여하되, 한국어 자료에는 한국주제명(ind2=8)을 병행 부여</strong>하는 이중 주제명 전략을 권장합니다.</p>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 6: 데이터 소스 통합 설계 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch6">
+  <div class="chapter-number">6</div>
+  <div class="chapter-title">
+    <h2>데이터 소스 통합 설계</h2>
+    <div class="en">Data Source Integration Architecture</div>
+  </div>
+</div>
+
+<div class="section" id="ch6-flow">
+  <h3 class="section-title">데이터 흐름 아키텍처</h3>
+  <p style="margin-bottom:16px; font-size:10pt; color:var(--gray-600);">
+    3개 계층의 데이터 소스를 우선순위에 따라 통합하여 MARC 레코드를 생성합니다.
+  </p>
+
+  <div class="source-box source-primary">
+    <div class="source-label">Primary Source &mdash; 최우선</div>
+    <div class="source-name">알라딘 API (ItemLookUp + OptResult 전체)</div>
+    <div class="source-desc">12개 MARC 필드 직접 매핑 &middot; 서지 메타데이터의 핵심 공급원</div>
+  </div>
+
+  <div class="source-box source-secondary">
+    <div class="source-label">Secondary Source &mdash; 2순위</div>
+    <div class="source-name">FRBR DB (book_test_final + work_test_final)</div>
+    <div class="source-desc">주제/분류 추론 &middot; 벡터 임베딩 기반 DDC 분류 &middot; FRBR 엔티티&rarr;LCSH 매핑</div>
+  </div>
+
+  <div class="source-box source-tertiary">
+    <div class="source-label">Tertiary Source &mdash; 3순위</div>
+    <div class="source-name">외부 API (SEOJI, VIAF, LCSH Authority)</div>
+    <div class="source-desc">국가 서지 데이터 보완 &middot; 전거 제어 &middot; 통제 주제명 확보</div>
+  </div>
+</div>
+
+<div class="section" id="ch6-mapping">
+  <h3 class="section-title">소스별 기여 MARC 필드 매핑</h3>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>데이터 소스</th>
+        <th>기여 MARC 필드</th>
+        <th>역할</th>
+        <th>우선순위</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>알라딘 API</strong></td>
+        <td class="marc-field">020, 245, 100, 700, 260/264, 300, 041, 250, 490/830, 505, 520, 653, 007, 008</td>
+        <td>1차 서지 데이터</td>
+        <td><span class="tag tag-blue">최우선</span></td>
+      </tr>
+      <tr>
+        <td><strong>FRBR DB</strong></td>
+        <td class="marc-field">650 (concept&rarr;LCSH), 082 (embedding&rarr;DDC)</td>
+        <td>주제/분류 추론</td>
+        <td><span class="tag tag-green">2순위</span></td>
+      </tr>
+      <tr>
+        <td><strong>SEOJI API</strong></td>
+        <td class="marc-field">650 (통제 주제명), 082 (KDC&rarr;DDC)</td>
+        <td>국가 서지 데이터 보완</td>
+        <td><span class="tag tag-yellow">3순위</span></td>
+      </tr>
+      <tr>
+        <td><strong>VIAF / LCSH</strong></td>
+        <td class="marc-field">100/700 (전거형 이름), 650 (전거 주제명)</td>
+        <td>전거 제어</td>
+        <td><span class="tag tag-orange">선택</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 7: 온톨로지 기반 로드맵 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch7">
+  <div class="chapter-number">7</div>
+  <div class="chapter-title">
+    <h2>온톨로지 기반 로드맵</h2>
+    <div class="en">Ontology-Based Implementation Roadmap</div>
+  </div>
+</div>
+
+<div class="section">
+  <h3 class="section-title">4단계 구현 로드맵</h3>
+  <p style="margin-bottom:20px; font-size:10pt; color:var(--gray-600);">
+    12주에 걸쳐 단계적으로 자동화율을 67%에서 95%+까지 끌어올리는 로드맵입니다.
+  </p>
+
+  <!-- Phase 1 -->
+  <div class="phase-card phase-1" id="ch7-phase1">
+    <div class="phase-header">
+      <div class="phase-badge">Phase 1</div>
+      <div class="phase-name">즉시 구현</div>
+      <div class="phase-period">1~2주</div>
+    </div>
+    <ul>
+      <li>알라딘 API OptResult 전체 파라미터 활성화</li>
+      <li>기본 응답 &rarr; MARC 필드 직접 매핑 모듈 개발</li>
+      <li>12개 "가능" 필드 자동 생성</li>
+    </ul>
+    <div class="phase-coverage">
+      <div class="cov-label">예상 커버리지</div>
+      <div class="cov-bar"><div class="cov-fill" style="width:67%"></div></div>
+      <div class="cov-val">67%</div>
+    </div>
+  </div>
+
+  <div class="dist-bar-wrap" style="margin-bottom:20px;">
+    <div class="dist-bar-label"><span class="name">Phase 1 진행도</span><span class="val">12/18 필드</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-green" style="width:67%">67%</div></div>
+  </div>
+
+  <!-- Phase 2 -->
+  <div class="phase-card phase-2" id="ch7-phase2">
+    <div class="phase-header">
+      <div class="phase-badge">Phase 2</div>
+      <div class="phase-name">전거 데이터 연동</div>
+      <div class="phase-period">3~4주</div>
+    </div>
+    <ul>
+      <li>SEOJI API 연동 (국립중앙도서관 서지정보)</li>
+      <li>FRBR concept/genre &rarr; LCSH 매핑 테이블 구축</li>
+      <li>650 주제명 자동 생성 (부분)</li>
+    </ul>
+    <div class="phase-coverage">
+      <div class="cov-label">예상 커버리지</div>
+      <div class="cov-bar"><div class="cov-fill" style="width:78%"></div></div>
+      <div class="cov-val">78%</div>
+    </div>
+  </div>
+
+  <div class="dist-bar-wrap" style="margin-bottom:20px;">
+    <div class="dist-bar-label"><span class="name">Phase 2 진행도</span><span class="val">14/18 필드 + 부분 650</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-blue" style="width:78%">78%</div></div>
+  </div>
+
+  <!-- Phase 3 -->
+  <div class="phase-card phase-3" id="ch7-phase3">
+    <div class="phase-header">
+      <div class="phase-badge">Phase 3</div>
+      <div class="phase-name">DDC 분류 모델</div>
+      <div class="phase-period">5~8주</div>
+    </div>
+    <ul>
+      <li>벡터 임베딩 기반 DDC k-NN 분류기 개발</li>
+      <li>알라딘 categoryId&rarr;DDC 매핑 테이블 구축</li>
+      <li>앙상블 모델로 082 DDC 자동 분류</li>
+      <li>Cutter-Sanborn 저자기호 자동 생성 (090)</li>
+    </ul>
+    <div class="phase-coverage">
+      <div class="cov-label">예상 커버리지</div>
+      <div class="cov-bar"><div class="cov-fill" style="width:94%"></div></div>
+      <div class="cov-val">94%</div>
+    </div>
+  </div>
+
+  <div class="dist-bar-wrap" style="margin-bottom:20px;">
+    <div class="dist-bar-label"><span class="name">Phase 3 진행도</span><span class="val">17/18 필드</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-orange" style="width:94%">94%</div></div>
+  </div>
+
+  <!-- Phase 4 -->
+  <div class="phase-card phase-4" id="ch7-phase4">
+    <div class="phase-header">
+      <div class="phase-badge">Phase 4</div>
+      <div class="phase-name">온톨로지 엔진</div>
+      <div class="phase-period">9~12주</div>
+    </div>
+    <ul>
+      <li>SKOS 온톨로지로 concept&harr;LCSH&harr;DDC 통합 지식그래프 구축</li>
+      <li>VIAF 전거 연동 (저자명 표준화)</li>
+      <li>전체 MARC 필드 자동 생성 + 품질 검증 시스템</li>
+    </ul>
+    <div class="phase-coverage">
+      <div class="cov-label">예상 커버리지</div>
+      <div class="cov-bar"><div class="cov-fill" style="width:95%"></div></div>
+      <div class="cov-val">95%+</div>
+    </div>
+  </div>
+
+  <div class="dist-bar-wrap" style="margin-bottom:20px;">
+    <div class="dist-bar-label"><span class="name">Phase 4 진행도</span><span class="val">전 필드 + 품질 보증</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-navy" style="width:95%">95%+</div></div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- CHAPTER 8: 로컬 MARC 필드 (9XX) 대응 전략 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="ch8">
+  <div class="chapter-number">8</div>
+  <div class="chapter-title">
+    <h2>성균관대 로컬 MARC 필드 (9XX) 대응 전략</h2>
+    <div class="en">Local MARC Field Strategy for SKKU</div>
+  </div>
+</div>
+
+<div class="section" id="ch8-overview">
+  <h3 class="section-title">9XX 로컬 필드 현황 분석</h3>
+  <p style="margin-bottom:16px; font-size:10pt; color:var(--gray-600);">
+    MARC21 9XX 대역은 각 도서관이 자체적으로 정의하여 사용하는 로컬 필드입니다.
+    성균관대학교는 4개의 로컬 필드를 활발히 사용하고 있으며, 이 필드들은 표준 MARC와 별도로 자동 생성 로직을 설계해야 합니다.
+  </p>
+
+  <div class="stats-grid">
+    <div class="stat-card" style="border-top:3px solid var(--orange);">
+      <div class="number orange">900</div>
+      <div class="label">외국 저자 한글 표기명<br><strong>82,323건 (22.8%)</strong></div>
+    </div>
+    <div class="stat-card" style="border-top:3px solid var(--navy);">
+      <div class="number">999</div>
+      <div class="label">로컬 시스템 필드<br><strong>72,073건 (19.9%)</strong></div>
+    </div>
+    <div class="stat-card" style="border-top:3px solid var(--blue);">
+      <div class="number">940</div>
+      <div class="label">로컬 관리 필드<br><strong>13,798건 (3.8%)</strong></div>
+    </div>
+    <div class="stat-card" style="border-top:3px solid var(--green);">
+      <div class="number">910</div>
+      <div class="label">단체명 한글 표기<br><strong>5,854건 (1.6%)</strong></div>
+    </div>
+  </div>
+
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">900 로컬 부출 - 개인명 (한글)</span><span class="val">82,323건 (22.8%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-orange" style="width:22.8%">22.8%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">999 로컬 시스템 필드</span><span class="val">72,073건 (19.9%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-navy" style="width:19.9%">19.9%</div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">940 로컬 관리 필드</span><span class="val">13,798건 (3.8%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-blue" style="width:3.8%"></div></div>
+  </div>
+  <div class="dist-bar-wrap">
+    <div class="dist-bar-label"><span class="name">910 로컬 부출 - 단체명</span><span class="val">5,854건 (1.6%)</span></div>
+    <div class="dist-bar"><div class="dist-bar-fill bar-green" style="width:1.6%"></div></div>
+  </div>
+
+  <div class="insight-box">
+    <h4>로컬 필드의 중요성</h4>
+    <p>9XX 필드는 표준 MARC에는 없지만 <strong>성균관대 도서관 시스템에서 필수적</strong>입니다. 특히 900 필드(외국 저자 한글 표기)는 전체 레코드의 22.8%에 사용되고 있으며, MARC 사전에서도 "반드시 생성해야 하는 필드"로 지정되어 있습니다. 자동 생성 시 이 필드들을 누락하면 기존 카탈로그와 호환되지 않습니다.</p>
+  </div>
+</div>
+
+<div class="section" id="ch8-900">
+  <h3 class="section-title">필드 900: 외국 저자 한글 표기명 (핵심 로컬 필드)</h3>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>속성</th>
+        <th>내용</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>태그</strong></td><td>900</td></tr>
+      <tr><td><strong>반복 가능</strong></td><td>예 (R)</td></tr>
+      <tr><td><strong>사용률</strong></td><td>82,323건 (22.8%) &mdash; 번역서 비율(22.7%)과 거의 일치</td></tr>
+      <tr><td><strong>서브필드</strong></td><td><code>$a</code> 한글 표기명</td></tr>
+      <tr><td><strong>용도</strong></td><td>100/700에 기재된 외국인 저자명의 한글 발음 표기</td></tr>
+      <tr><td><strong>의존 관계</strong></td><td>100 (기본표목)에 외국인 저자가 있을 때 생성</td></tr>
+    </tbody>
+  </table>
+
+  <p style="font-size:10pt; color:var(--gray-600); margin:12px 0;">사용 패턴 예시:</p>
+
+  <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:8px; padding:16px; font-family:'Consolas','Courier New',monospace; font-size:9.5pt; line-height:1.8;">
+    <div><span style="color:var(--navy); font-weight:700;">100</span> 1_ $a Bate, David, $d 1956-</div>
+    <div><span style="color:var(--orange); font-weight:700;">900</span> __ $a <strong>데이비드 베이트</strong></div>
+    <div style="margin-top:8px;"><span style="color:var(--navy); font-weight:700;">100</span> 1_ $a Harari, Yuval Noah</div>
+    <div><span style="color:var(--orange); font-weight:700;">900</span> __ $a <strong>유발 노아 하라리</strong></div>
+  </div>
+
+  <div class="boundary-box" style="margin-top:16px;">
+    <h4>900 자동 생성 전략</h4>
+    <table>
+      <thead>
+        <tr>
+          <th>전략</th>
+          <th>방법</th>
+          <th>장점</th>
+          <th>한계</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>A: 알라딘 authors</strong></td>
+          <td>알라딘 API authors 필드에서 한글 저자명 추출 (한국 출판 번역서의 경우 한글 표기가 포함됨)</td>
+          <td>가장 정확, 출판사 공식 표기</td>
+          <td>알라딘 데이터에 한글명이 없는 경우 존재</td>
+        </tr>
+        <tr>
+          <td><strong>B: 기존 DB 매칭</strong></td>
+          <td>기존 82,323건의 100&harr;900 매핑 데이터에서 동일 저자 검색</td>
+          <td>성대 표기 관행 준수</td>
+          <td>신규 저자는 미커버</td>
+        </tr>
+        <tr>
+          <td><strong>C: 음역 변환</strong></td>
+          <td>영문 이름을 한글 음역 규칙(외래어 표기법)으로 자동 변환</td>
+          <td>신규 저자 대응 가능</td>
+          <td>관용 표기와 불일치 가능 (예: Michael &rarr; 마이클 vs 미셸)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tip-box">
+    <div class="tip-title">권장: A &rarr; B &rarr; C 순차 적용</div>
+    <p>알라딘 API에서 한글 저자명을 먼저 확인하고, 없으면 기존 DB에서 동일 저자의 한글 표기를 검색하고, 모두 없는 경우에만 음역 변환을 적용합니다. 음역 변환 결과는 사후 검증(인간 리뷰) 대상으로 표시합니다.</p>
+  </div>
+</div>
+
+<div class="section" id="ch8-999">
+  <h3 class="section-title">필드 999, 940, 910: 시스템/관리/단체 필드</h3>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>필드</th>
+        <th>용도</th>
+        <th>사용률</th>
+        <th>자동 생성 가능성</th>
+        <th>권장 대응</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="marc-field">999</td>
+        <td>로컬 시스템 관리 필드</td>
+        <td>19.9%</td>
+        <td><span class="tag tag-yellow">조건부</span></td>
+        <td>도서관 시스템(LMS)이 자동 부여하는 필드. MARC 생성 시 빈 템플릿으로 두고, 시스템 등록 시 자동 채워지도록 설계</td>
+      </tr>
+      <tr>
+        <td class="marc-field">940</td>
+        <td>도서관 내부 관리용</td>
+        <td>3.8%</td>
+        <td><span class="tag tag-yellow">조건부</span></td>
+        <td>관리 목적 필드로, 자동 생성 대상이 아님. 도서관 운영팀이 후처리로 부여</td>
+      </tr>
+      <tr>
+        <td class="marc-field">910</td>
+        <td>단체명 한글 표기</td>
+        <td>1.6%</td>
+        <td><span class="tag tag-green">가능</span></td>
+        <td>110(기본표목-단체명) 또는 710(부출-단체명)에 외국 단체가 있을 때 한글 표기 생성. 900과 동일 로직 적용</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="insight-box">
+    <h4>로컬 필드 대응 원칙</h4>
+    <p><strong>핵심 원칙: "자동 생성 가능한 것만 생성하고, 시스템/관리 필드는 후처리에 맡긴다."</strong></p>
+    <p style="margin-top:6px;">900(한글 표기)과 910(단체 한글 표기)은 자동 생성 대상이며, 999(시스템)와 940(관리)은 도서관 시스템이 자체적으로 부여합니다. 자동 생성 MARC 레코드에는 999/940을 포함하지 않고, LMS 등록 과정에서 시스템이 추가하도록 합니다.</p>
+  </div>
+</div>
+
+<div class="section" id="ch8-strategy">
+  <h3 class="section-title">9XX 통합 자동 생성 플로우</h3>
+
+  <p style="font-size:10pt; color:var(--gray-600); margin-bottom:16px;">
+    MARC 레코드 생성 시 9XX 로컬 필드의 처리 플로우입니다.
+  </p>
+
+  <div style="background:var(--gray-50); border:1px solid var(--gray-200); border-radius:10px; padding:20px; font-size:10pt; line-height:2;">
+    <div style="font-weight:700; color:var(--navy); margin-bottom:8px;">&#9654; 9XX 자동 생성 의사결정 트리</div>
+    <div style="padding-left:16px;">
+      <div><strong>Step 1:</strong> 100/700 필드의 저자가 외국인인가?</div>
+      <div style="padding-left:24px;">
+        &rarr; <strong>YES:</strong> 900 필드 생성 (알라딘 한글명 &rarr; 기존 DB 매칭 &rarr; 음역 변환)
+      </div>
+      <div style="padding-left:24px;">
+        &rarr; <strong>NO:</strong> 900 생성하지 않음
+      </div>
+      <div style="margin-top:8px;"><strong>Step 2:</strong> 110/710 필드의 단체가 외국 단체인가?</div>
+      <div style="padding-left:24px;">
+        &rarr; <strong>YES:</strong> 910 필드 생성 (동일 로직)
+      </div>
+      <div style="padding-left:24px;">
+        &rarr; <strong>NO:</strong> 910 생성하지 않음
+      </div>
+      <div style="margin-top:8px;"><strong>Step 3:</strong> 999, 940 필드</div>
+      <div style="padding-left:24px;">
+        &rarr; <strong>생성하지 않음</strong> (LMS 시스템 자동 부여 영역)
+      </div>
+    </div>
+  </div>
+
+  <div class="tip-box" style="margin-top:16px;">
+    <div class="tip-title">Tip: 외국인 저자 판별 로직</div>
+    <p>100 ind1 값으로 판별합니다. <code>ind1=1</code>(성-이름순)이면 서양인, <code>ind1=0</code>(이름순)이면 동양인이 원칙입니다. 추가적으로 $a 값의 문자 인코딩(한글/라틴)으로 이중 검증합니다. 알라딘 authors의 authorType과 이름 표기도 보조 판별 자료로 활용합니다.</p>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 부록: 외부 데이터 소스 -->
+<!-- ========================================== -->
+<div class="chapter-header" id="appendix">
+  <div class="chapter-number appendix">A</div>
+  <div class="chapter-title appendix">
+    <h2>부록: 외부 데이터 소스 참조</h2>
+    <div class="en">Appendix: External Data Source Reference</div>
+  </div>
+</div>
+
+<div class="section">
+  <h3 class="section-title">외부 데이터 소스 목록</h3>
+  <p style="margin-bottom:12px; font-size:10pt; color:var(--gray-600);">
+    MARC 자동생성 파이프라인에서 활용 가능한 외부 데이터 소스의 전체 목록입니다.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>소스</th>
+        <th>API / URL</th>
+        <th>제공 데이터</th>
+        <th>인증</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>알라딘 Open API</strong></td>
+        <td>aladin.co.kr/ttb/api/</td>
+        <td>서지정보, 카테고리, 저자상세, 목차, 시리즈</td>
+        <td><span class="tag tag-orange">TTBKey</span></td>
+      </tr>
+      <tr>
+        <td><strong>SEOJI (서지정보유통)</strong></td>
+        <td>seoji.nl.go.kr/landingPage</td>
+        <td>KDC, 주제명, 국가서지</td>
+        <td><span class="tag tag-orange">API Key</span></td>
+      </tr>
+      <tr>
+        <td><strong>VIAF</strong></td>
+        <td>viaf.org/viaf/search</td>
+        <td>국제 전거 레코드</td>
+        <td><span class="tag tag-green">무인증</span></td>
+      </tr>
+      <tr>
+        <td><strong>LCSH Authority</strong></td>
+        <td>id.loc.gov/authorities/subjects</td>
+        <td>LCSH 표준 주제명</td>
+        <td><span class="tag tag-green">무인증</span></td>
+      </tr>
+      <tr>
+        <td><strong>OCLC WorldCat</strong></td>
+        <td>worldcat.org/webservices</td>
+        <td>해외 MARC 레코드 참조</td>
+        <td><span class="tag tag-orange">WSKey</span></td>
+      </tr>
+      <tr>
+        <td><strong>국립중앙도서관</strong></td>
+        <td>nl.go.kr/kolisnet</td>
+        <td>한국 서지 레코드</td>
+        <td><span class="tag tag-green">무인증</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+</div><!-- /main-content -->
+
+<!-- Back to Top Button -->
+<button class="back-top" id="backTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">&#9650;</button>
+
+<!-- Print Button -->
+<button class="print-btn" onclick="window.print()">&#128438;</button>
+
+<script>
+// === Sidebar Toggle (Mobile) ===
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.querySelector('.sidebar-overlay').classList.toggle('open');
+}
+
+// === Nav Group Accordion ===
+function toggleNavGroup(el, event) {
+  if (event) event.preventDefault();
+  var children = el.parentElement.querySelector('.nav-children');
+  var arrow = el.querySelector('.arrow');
+  if (children) {
+    children.classList.toggle('open');
+    if (arrow) arrow.classList.toggle('open');
+  }
+  // Navigate to the section
+  var href = el.getAttribute('href');
+  if (href) {
+    var target = document.querySelector(href);
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+// === Active Nav Highlight on Scroll ===
+(function() {
+  var navLinks = document.querySelectorAll('.sidebar-nav a[data-section]');
+  var sections = [];
+  navLinks.forEach(function(link) {
+    var id = link.getAttribute('data-section');
+    var el = document.getElementById(id);
+    if (el) sections.push({ id: id, el: el, link: link });
+  });
+
+  function onScroll() {
+    var scrollY = window.scrollY + 120;
+    var active = null;
+    for (var i = sections.length - 1; i >= 0; i--) {
+      if (sections[i].el.offsetTop <= scrollY) {
+        active = sections[i];
+        break;
+      }
+    }
+    navLinks.forEach(function(l) { l.classList.remove('active'); });
+    if (active) {
+      active.link.classList.add('active');
+      // Expand parent nav-group if collapsed
+      var parent = active.link.closest('.nav-children');
+      if (parent && !parent.classList.contains('open')) {
+        parent.classList.add('open');
+        var arrow = parent.parentElement.querySelector('.arrow');
+        if (arrow) arrow.classList.add('open');
+      }
+    }
+  }
+
+  window.addEventListener('scroll', onScroll);
+  onScroll();
+})();
+
+// === Back to Top Button ===
+(function() {
+  var btn = document.getElementById('backTop');
+  window.addEventListener('scroll', function() {
+    if (window.scrollY > 500) {
+      btn.classList.add('visible');
+    } else {
+      btn.classList.remove('visible');
+    }
+  });
+})();
+
+// === Close sidebar on nav click (mobile) ===
+document.querySelectorAll('.sidebar-nav a.nav-sub').forEach(function(link) {
+  link.addEventListener('click', function() {
+    if (window.innerWidth <= 900) {
+      document.getElementById('sidebar').classList.remove('open');
+      document.querySelector('.sidebar-overlay').classList.remove('open');
+    }
+  });
+});
+</script>
+</body>
+</html>
